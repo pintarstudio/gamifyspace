@@ -2,23 +2,24 @@ import React from "react";
 import AvatarIcon from "./AvatarIcon";
 import "./UserHUD.css";
 
+const QUESTIONNAIRES = {
+  b: ["https://forms.gle/G1GrbUuC8RytFFa86", "https://forms.gle/52X3tAcyC2fe7yNj6"],
+  c: ["https://forms.gle/E8ca6RgwHvuLoqQX6", "https://forms.gle/TJ8ukaGqGBvR9SVK8"],
+};
+
 const UserHUD = ({ currentUser, handleLogout, summary, hideAvatar = false, onOpenHelp = null }) => {
   if (!currentUser) return null;
 
   const gamificationEnabled = !!currentUser.gamification_enabled;
   const roleName = currentUser.role_name || "Student";
-  const isStudent = String(roleName).toLowerCase() === "student" || String(currentUser.role_id || "") === "1";
-  const virtualSpaceEnabled = currentUser.virtual_space_enabled !== undefined
-    ? !!currentUser.virtual_space_enabled
-    : !currentUser.use_no_virtual_space;
-  const surveyLink = gamificationEnabled && isStudent
-    ? (virtualSpaceEnabled
-      ? "https://forms.gle/TrJo8XzcZGy82eub8"
-      : "https://forms.gle/JCEfscoijjJ8D6an8")
-    : "";
+  const isStudent = currentUser.role_id != null
+    ? String(currentUser.role_id) === "1"
+    : String(roleName).toLowerCase() === "student";
   const groupXp = summary?.total_group_xp || 0;
   const individualXp = summary?.total_individual_exercise_xp || 0;
   const groupName = currentUser.course_group_name || "No group";
+  const groupCode = groupName.trim().toLowerCase().replace(/^group\s+/, "");
+  const questionnaires = isStudent && Object.hasOwn(QUESTIONNAIRES, groupCode) ? QUESTIONNAIRES[groupCode] : [];
   const individualLevel = summary?.individual_level || {
     level: 1,
     name: "Rookie",
@@ -87,18 +88,19 @@ const UserHUD = ({ currentUser, handleLogout, summary, hideAvatar = false, onOpe
             <span>Panduan</span>
           </button>
         )}
-        {surveyLink && (
+        {questionnaires.map((href, index) => (
           <a
+            key={href}
             className="user-hud__survey"
-            href={surveyLink}
+            href={href}
             target="_blank"
             rel="noopener noreferrer"
-            aria-label="Open feedback form"
-            title="Open feedback form"
+            aria-label={`Buka kuesioner Q${index + 1} ${groupName}`}
+            title={`Buka kuesioner Q${index + 1} ${groupName}`}
           >
-            ↗
+            Q{index + 1}
           </a>
-        )}
+        ))}
       </div>
     </section>
   );
