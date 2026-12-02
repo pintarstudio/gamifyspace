@@ -2,47 +2,73 @@ import React from "react";
 import "./MarkdownText.css";
 
 function renderInlineCode(text, keyPrefix) {
-    const parts = String(text || "").split(/(`[^`]+`)/g);
+    const parts = String(text || "").split(/(`[^`]+`|\*\*[^*]+\*\*)/g);
     return parts.map((part, index) => {
         if (part.startsWith("`") && part.endsWith("`") && part.length > 1) {
             return <code key={`${keyPrefix}-code-${index}`}>{part.slice(1, -1)}</code>;
+        }
+        if (part.startsWith("**") && part.endsWith("**") && part.length > 4) {
+            return <strong key={`${keyPrefix}-bold-${index}`}>{part.slice(2, -2)}</strong>;
         }
         return <React.Fragment key={`${keyPrefix}-text-${index}`}>{part}</React.Fragment>;
     });
 }
 
 function renderTextBlock(text, keyPrefix) {
-    const blocks = String(text || "")
-        .split(/\n{2,}/)
-        .map((block) => block.trim())
-        .filter(Boolean);
-
-    return blocks.map((block, index) => {
-        const lines = block.split("\n");
-        const isList = lines.every((line) => /^\s*[-*]\s+/.test(line));
-        if (isList) {
-            return (
-                <ul key={`${keyPrefix}-list-${index}`}>
-                    {lines.map((line, lineIndex) => (
-                        <li key={`${keyPrefix}-list-${index}-${lineIndex}`}>
-                            {renderInlineCode(line.replace(/^\s*[-*]\s+/, ""), `${keyPrefix}-${index}-${lineIndex}`)}
-                        </li>
-                    ))}
-                </ul>
-            );
+    const lines = String(text || "").split("\n");
+    const blocks = [];
+    const listItem = (line) => {
+        const match = /^(\s*)(?:(\d+)\.\s+|[-*]\s+)(.*)$/.exec(line);
+        return match ? {indent: match[1].replace(/\t/g, "    ").length, number: match[2], text: match[3]} : null;
+    };
+    let index = 0;
+    const parseList = (indent) => {
+        const first = listItem(lines[index]);
+        const ordered = first.number !== undefined;
+        const items = [];
+        const start = ordered ? Number(first.number) : undefined;
+        while (index < lines.length) {
+            const item = listItem(lines[index]);
+            if (!item || item.indent !== indent || (item.number !== undefined) !== ordered) break;
+            const itemIndex = index++;
+            const children = [renderInlineCode(item.text, `${keyPrefix}-item-${itemIndex}`)];
+            while (index < lines.length) {
+                const nested = listItem(lines[index]);
+                if (nested && nested.indent > indent) {
+                    children.push(parseList(nested.indent));
+                } else if (lines[index].trim() && !nested && !/^\s*#{1,6}\s/.test(lines[index])
+                    && lines[index].search(/\S/) > indent) {
+                    children.push(<React.Fragment key={`${keyPrefix}-continuation-${index}`}><br />{renderInlineCode(lines[index].trim(), `${keyPrefix}-${index}`)}</React.Fragment>);
+                    index += 1;
+                } else break;
+            }
+            items.push(<li key={`${keyPrefix}-li-${itemIndex}`}>{children}</li>);
         }
-
-        return (
-            <p key={`${keyPrefix}-p-${index}`}>
-                {lines.map((line, lineIndex) => (
-                    <React.Fragment key={`${keyPrefix}-line-${index}-${lineIndex}`}>
-                        {lineIndex > 0 && <br />}
-                        {renderInlineCode(line, `${keyPrefix}-${index}-${lineIndex}`)}
-                    </React.Fragment>
-                ))}
-            </p>
-        );
-    });
+        const Tag = ordered ? "ol" : "ul";
+        return <Tag key={`${keyPrefix}-list-${index}-${indent}`} start={ordered ? start : undefined}>{items}</Tag>;
+    };
+    while (index < lines.length) {
+        if (!lines[index].trim()) { index += 1; continue; }
+        const heading = /^\s*(#{1,6})\s+(.+)$/.exec(lines[index]);
+        if (heading) {
+            const Tag = `h${heading[1].length}`;
+            blocks.push(<Tag key={`${keyPrefix}-heading-${index}`}>{renderInlineCode(heading[2], `${keyPrefix}-${index}`)}</Tag>);
+            index += 1;
+            continue;
+        }
+        const item = listItem(lines[index]);
+        if (item) { blocks.push(parseList(item.indent)); continue; }
+        const paragraphIndex = index;
+        const paragraph = [];
+        while (index < lines.length && lines[index].trim() && !listItem(lines[index]) && !/^\s*#{1,6}\s/.test(lines[index])) {
+            paragraph.push(<React.Fragment key={`${keyPrefix}-line-${index}`}>
+                {paragraph.length > 0 && <br />}{renderInlineCode(lines[index], `${keyPrefix}-${index}`)}
+            </React.Fragment>);
+            index += 1;
+        }
+        blocks.push(<p key={`${keyPrefix}-p-${paragraphIndex}`}>{paragraph}</p>);
+    }
+    return blocks;
 }
 
 function normalizeCodeText(value) {

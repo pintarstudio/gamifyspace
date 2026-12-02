@@ -1,4 +1,6 @@
 .markdown-text {
+    min-width: 0;
+    overflow-wrap: anywhere;
     color: inherit;
     display: grid;
     gap: 10px;
@@ -6,12 +8,35 @@
 }
 
 .markdown-text p,
-.markdown-text ul {
+.markdown-text ul,
+.markdown-text ol {
     margin: 0;
 }
 
-.markdown-text ul {
+.markdown-text ul,
+.markdown-text ol {
     padding-left: 20px;
+}
+
+.markdown-text li + li {
+    margin-top: 6px;
+}
+
+.markdown-text li > ul,
+.markdown-text li > ol {
+    margin-top: 6px;
+}
+
+.markdown-text h1,
+.markdown-text h2,
+.markdown-text h3,
+.markdown-text h4,
+.markdown-text h5,
+.markdown-text h6 {
+    font-size: 1em;
+    font-weight: 800;
+    line-height: 1.4;
+    margin: 4px 0 0;
 }
 
 .markdown-text code {
@@ -25,6 +50,7 @@
 }
 
 .markdown-code-block {
+    min-width: 0;
     background: #0f172a;
     border: 1px solid #1e293b;
     border-radius: 8px;

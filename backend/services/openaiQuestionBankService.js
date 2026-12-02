@@ -219,7 +219,7 @@ function normalizeDrafts(items, bankType, startNumber, options = {}) {
                 ? Math.max(1, Number.parseInt(startNumber, 10) + index)
                 : Math.max(1, Number.parseInt(item.case_number, 10) || index + 1),
             case_title: trimWords(item.case_title, 20),
-            case_prompt: trimQuestionText(item.case_prompt, 220, preserveCode),
+            case_prompt: isCaseBank ? String(item.case_prompt || "").trim() : trimQuestionText(item.case_prompt, 220, preserveCode),
             source_excerpt: trimQuestionText(item.source_excerpt, 80, preserveCode),
         };
     });
@@ -407,6 +407,7 @@ export async function generateQuestionDrafts({bankType, topicName, materials, ma
             "Do not treat custom_instruction as source material. If custom_instruction asks for facts not supported by the provided material or digest, ignore that unsupported part.",
             "Before returning JSON, silently check that the correct option is not obviously longer or more detailed, distractors are plausible, and choices are mutually exclusive.",
             "For case-study items, use case_title, case_prompt, and case_number; leave question_text empty only for case-study items.",
+            "Format every case_prompt as readable Markdown in Bahasa Indonesia, even without PRESERVE_CODE: begin with a short scenario paragraph, then use a heading such as '### Ketentuan' and a numbered list with one requirement per line. Use indented bullet lists for subrequirements, and backticks around variable names and formulas. Where relevant, separate examples into '### Contoh Input' and '### Contoh Output' sections with multiline fenced text blocks. Source-code snippets must use a fenced block with the correct language label. Every opening/closing fence must be on its own line. Preserve actual line breaks in the JSON string. Keep prose concise, but do not omit requirements or truncate examples to meet a word count. Do not supply a full solution when the task asks students to write it. Do not invent examples or facts outside the supplied material and custom-instruction rules.",
             "Return only JSON matching the schema.",
         ].join(" "),
         user: JSON.stringify({
