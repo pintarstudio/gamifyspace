@@ -1,4 +1,6 @@
 import {findSession} from "../models/sessionModel.js";
+import {pool} from "../db/index.js";
+import {protectAssessmentSession} from "../services/assessmentReviewPolicy.js";
 import {
     ACTIVITY_TYPES,
     beginIndividualFeedbackGeneration,
@@ -269,11 +271,14 @@ function buildWrongAnswerFeedbackInput(session, questions, answers, user) {
 
 async function loadIndividualSession(session, user) {
     if (!session) return {session: null, questions: [], answers: []};
-    const [questions, answers] = await Promise.all([
+    const [questions, answers, topic] = await Promise.all([
         getIndividualQuestionsByIds(session.question_ids),
         getIndividualAnswers(session.session_id),
+        ["pre_test", "post_test"].includes(session.activity_type)
+            ? pool.query("SELECT post_test_end_at FROM topics WHERE topic_id = $1 AND course_id = $2 AND deleted_at IS NULL", [session.topic_id, session.course_id])
+            : Promise.resolve({rows: []}),
     ]);
-    return {session, questions, answers};
+    return {session: {...session, post_test_end_at: topic.rows[0]?.post_test_end_at || null}, questions, answers};
 }
 
 async function completeCaseSession(session, caseQuestion, user, answerText, options = {}) {
@@ -363,7 +368,7 @@ function normalizeSession(session, questions, answers, user, options = {}) {
     const showGamification = !!user.gamification_enabled;
     const timer = getIndividualTimer(session);
 
-    return {
+    return protectAssessmentSession({
         server_time_ms: Date.now(),
         session_id: session.session_id,
         course_id: session.course_id,
@@ -397,7 +402,7 @@ function normalizeSession(session, questions, answers, user, options = {}) {
         started_at: session.started_at,
         completed_at: session.completed_at,
         ...options,
-    };
+    }, session.post_test_end_at);
 }
 
 export async function completeIndividualMultipleChoice(req, res) {

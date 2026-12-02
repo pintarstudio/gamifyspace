@@ -10,6 +10,8 @@ import {
 import {clearActivityRecovery, saveActivityRecovery} from "../utils/activityRecovery";
 import useCopyProtection from "../utils/useCopyProtection";
 import MarkdownText from "../components/MarkdownText";
+import ProtectedAnswerTextarea from "../components/ProtectedAnswerTextarea";
+import AssessmentReviewNotice, {isAssessmentReviewLocked} from "../components/AssessmentReviewNotice";
 import "./IndividualActivityPage.css";
 
 const choiceLabel = (index) => ["A", "B", "C", "D"][index] || String(index + 1);
@@ -649,11 +651,6 @@ const IndividualActivityPage = ({embedded = false, onBack, activitySearchParams 
         setRetryingFeedback(false);
     };
 
-    const blockCaseAnswerPaste = (event) => {
-        event.preventDefault();
-        setMessage("Paste dan drop teks tidak diizinkan di jawaban case study.");
-    };
-
     if (loading) {
         return <main className={`individual-app individual-app--center${embedded ? " individual-app--embedded" : ""}`}>Memuat aktivitas individual...</main>;
     }
@@ -731,11 +728,10 @@ const IndividualActivityPage = ({embedded = false, onBack, activitySearchParams 
 
                         <section className="individual-panel individual-answer">
                             <h2>My Answer</h2>
-                            <textarea
+                            <ProtectedAnswerTextarea
                                 value={caseAnswer}
                                 onChange={(event) => setCaseAnswer(event.target.value)}
-                                onDrop={blockCaseAnswerPaste}
-                                onPaste={blockCaseAnswerPaste}
+                                onBlocked={setMessage}
                                 placeholder="Write your case study answer here..."
                                 disabled={busy || isTimeUp}
                             />
@@ -852,7 +848,9 @@ const IndividualActivityPage = ({embedded = false, onBack, activitySearchParams 
                     </section>
                     </>
                 ) : (
-                    <section className="individual-panel">
+                    isAssessmentReviewLocked(activeSession) ? (
+                        <AssessmentReviewNotice className="individual-panel" unlockAt={activeSession.assessment_review_unlock_at} />
+                    ) : <section className="individual-panel">
                         <div className="individual-section-title">
                             <h2>Review</h2>
                             <span>{activeSession.correct_count}/{activeSession.question_count} correct</span>

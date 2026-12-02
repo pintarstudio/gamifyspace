@@ -4,6 +4,7 @@ import {apiGet, apiPost} from "../api/apiClient";
 import ActivityBaselineCard from "../components/ActivityBaselineCard";
 import ActivityHistoryList from "../components/ActivityHistoryList";
 import CaseStudyAnswers from "../components/CaseStudyAnswers";
+import AssessmentReviewNotice, {isAssessmentReviewLocked} from "../components/AssessmentReviewNotice";
 import AvatarIcon from "../components/AvatarIcon";
 import ChatLauncher from "../components/ChatLauncher";
 import DashboardTabIcon from "../components/DashboardTabIcon";
@@ -615,7 +616,9 @@ const NoVirtualSpacePage = ({user, setLoggedIn, setUser}) => {
                                         </section>
                                         </>
                                     ) : (
-                                        <section className="activity-detail-section">
+                                        isAssessmentReviewLocked(selectedActivity) ? (
+                                            <AssessmentReviewNotice unlockAt={selectedActivity.assessment_review_unlock_at} />
+                                        ) : <section className="activity-detail-section">
                                             <h2>Review</h2>
                                             {selectedActivity.feedback_status === "error" && (
                                                 <div className="history-feedback-retry">

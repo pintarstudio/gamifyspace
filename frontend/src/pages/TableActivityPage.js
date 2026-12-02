@@ -11,6 +11,7 @@ import {
     setActivityStatus,
 } from "../utils/activityStatus";
 import useCopyProtection from "../utils/useCopyProtection";
+import ProtectedAnswerTextarea from "../components/ProtectedAnswerTextarea";
 import "./TableActivityPage.css";
 
 const getMessage = (data, fallback) => data?.message || fallback;
@@ -658,11 +659,6 @@ const TableActivityPage = ({embedded = false, noVirtual = false, onBack, activit
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [activeSession?.session_id, activeSession?.is_member, activeSession?.is_started, activeSession?.is_submitted, activeSession?.is_active, groupCountdownSeconds, sessionTimer?.secondsLeft, busy, isGeneratingFeedback]);
 
-    const blockClipboard = (event) => {
-        event.preventDefault();
-        setMessage("Copy, cut, paste, dan drop teks tidak diizinkan di jawaban case study.");
-    };
-
     if (loading) {
         return <main className={`table-app table-app--center${embedded ? " table-app--embedded" : ""}`}>Memuat aktivitas meja...</main>;
     }
@@ -878,14 +874,10 @@ const TableActivityPage = ({embedded = false, noVirtual = false, onBack, activit
 
                             <div className="table-panel table-answer">
                                 <h2>My Answer</h2>
-                                <textarea
+                                <ProtectedAnswerTextarea
                                     value={answerText}
                                     onChange={(event) => setAnswerText(event.target.value)}
-                                    onContextMenu={blockClipboard}
-                                    onCopy={blockClipboard}
-                                    onCut={blockClipboard}
-                                    onDrop={blockClipboard}
-                                    onPaste={blockClipboard}
+                                    onBlocked={setMessage}
                                     placeholder="Write your answer here..."
                                     disabled={answersLocked}
                                 />

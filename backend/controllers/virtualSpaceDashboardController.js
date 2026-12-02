@@ -1,5 +1,6 @@
 import {findSession} from "../models/sessionModel.js";
 import {pool} from "../db/index.js";
+import {assessmentReviewPolicy, assessmentSummary} from "../services/assessmentReviewPolicy.js";
 import {ensureGamificationTables} from "../models/gamificationModel.js";
 import {ensureQuizActivityTables} from "../models/quizActivityModel.js";
 import {ensureIndividualActivityTables} from "../models/individualActivityModel.js";
@@ -681,7 +682,8 @@ export async function getVirtualSpaceActivityDetail(req, res) {
                 pool.query(
                     `SELECT
                          ias.*,
-                         t.topic_name
+                         t.topic_name,
+                         t.post_test_end_at
                      FROM individual_activity_sessions ias
                      LEFT JOIN topics t ON t.topic_id = ias.topic_id
                      WHERE ias.session_id = $1
@@ -726,6 +728,8 @@ export async function getVirtualSpaceActivityDetail(req, res) {
                 orderMap.get(Number(a.question_id)) - orderMap.get(Number(b.question_id))
             );
             const revealCorrectAnswer = session.activity_type === "exercise";
+            const reviewPolicy = assessmentReviewPolicy(session.activity_type, session.post_test_end_at);
+            const canReview = reviewPolicy.assessment_review_available;
             const primaryQuestion = questions[0] || {};
 
             return res.json({
@@ -733,6 +737,7 @@ export async function getVirtualSpaceActivityDetail(req, res) {
                     session_id: `individual-${session.session_id}`,
                     activity_type: "individual",
                     individual_activity_type: session.activity_type,
+                    ...reviewPolicy,
                     question_kind: session.question_kind,
                     activity_name: labelIndividualActivity(session.activity_type, session.question_kind),
                     group_id: null,
@@ -756,10 +761,10 @@ export async function getVirtualSpaceActivityDetail(req, res) {
                         xp_earned: session.xp_total || 0,
                         xp_reason: session.result_json?.case_feedback?.xp_reason || "",
                     }],
-                    questions: questions.map((question) => sanitizeIndividualQuestion(question, revealCorrectAnswer)),
-                    answers: answersResult.rows.map((answer) => sanitizeIndividualAnswer(answer, revealCorrectAnswer)),
-                    results: session.result_json || null,
-                    feedback: session.feedback_json || null,
+                    questions: canReview ? questions.map((question) => sanitizeIndividualQuestion(question, revealCorrectAnswer)) : [],
+                    answers: canReview ? answersResult.rows.map((answer) => sanitizeIndividualAnswer(answer, revealCorrectAnswer)) : [],
+                    results: canReview ? session.result_json || null : assessmentSummary(session.result_json),
+                    feedback: canReview ? session.feedback_json || null : null,
                     feedback_status: session.feedback_status,
                     feedback_error: session.feedback_error,
                     feedback_model: session.feedback_model,
