@@ -12,6 +12,7 @@ import {
 } from "../utils/activityStatus";
 import {clearActivityRecovery, saveActivityRecovery} from "../utils/activityRecovery";
 import useCopyProtection from "../utils/useCopyProtection";
+import {activityLockMessage} from "../utils/activityPrerequisite";
 import "./QuizActivityPage.css";
 
 const getMessage = (data, fallback) => data?.message || fallback;
@@ -514,6 +515,11 @@ const QuizActivityPage = ({embedded = false, noVirtual = false, onBack, activity
     }, [activeSession, embedded, onBack, savingResult]);
 
     const requestCreateQuiz = () => {
+        const lock = activityLockMessage(selectedTopic);
+        if (lock) {
+            setMessage(lock);
+            return;
+        }
         const nextGroupId = noVirtual ? entryCode.trim() : groupId;
         if (noVirtual && !isNoVirtualCode(nextGroupId)) {
             setMessage("Masukkan kode unik antara 101-150.");
@@ -527,6 +533,12 @@ const QuizActivityPage = ({embedded = false, noVirtual = false, onBack, activity
     };
 
     const handleCreateQuiz = async () => {
+        const lock = activityLockMessage(selectedTopic);
+        if (lock) {
+            setConfirmStartOpen(false);
+            setMessage(lock);
+            return;
+        }
         const nextGroupId = noVirtual ? entryCode.trim() : groupId;
         if (noVirtual && !isNoVirtualCode(nextGroupId)) {
             setMessage("Masukkan kode unik antara 101-150.");
@@ -1102,8 +1114,11 @@ const QuizActivityPage = ({embedded = false, noVirtual = false, onBack, activity
     }
 
     const hasActiveSession = !!activeSession && ["lobby", "in_progress", "completed"].includes(activeSession.status);
-    const canStart = !hasActiveSession && !!selectedTopicId && isTopicSelectable(selectedTopic);
-    const canJoin = hasActiveSession && !activeSession.is_full && ["lobby", "in_progress"].includes(activeSession.status);
+    const activityLock = activityLockMessage(hasActiveSession
+        ? context?.topics?.find((topic) => String(topic.topic_id) === String(activeSession.topic_id))
+        : selectedTopic);
+    const canStart = !hasActiveSession && !!selectedTopicId && isTopicSelectable(selectedTopic) && !activityLock;
+    const canJoin = hasActiveSession && !activeSession.is_full && ["lobby", "in_progress"].includes(activeSession.status) && !activityLock;
 
     return (
         <main className={`quiz-app quiz-landing${embedded ? " quiz-app--embedded" : ""}`}>
@@ -1242,6 +1257,7 @@ const QuizActivityPage = ({embedded = false, noVirtual = false, onBack, activity
                         </>
                     )}
 
+                    {activityLock && <p className="quiz-message" role="status">{activityLock}</p>}
                     {activeSession?.is_full && <p className="quiz-message">This quiz table is full.</p>}
                     {message && <p className="quiz-message">{message}</p>}
                 </div>

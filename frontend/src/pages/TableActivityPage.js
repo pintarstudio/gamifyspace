@@ -11,6 +11,7 @@ import {
     setActivityStatus,
 } from "../utils/activityStatus";
 import useCopyProtection from "../utils/useCopyProtection";
+import {activityLockMessage} from "../utils/activityPrerequisite";
 import ProtectedAnswerTextarea from "../components/ProtectedAnswerTextarea";
 import "./TableActivityPage.css";
 
@@ -389,6 +390,11 @@ const TableActivityPage = ({embedded = false, noVirtual = false, onBack, activit
 
     const handleStart = async () => {
         setConfirmStartOpen(false);
+        const lock = activityLockMessage(selectedTopic);
+        if (lock) {
+            setMessage(lock);
+            return;
+        }
         const nextGroupId = noVirtual ? entryCode.trim() : groupId;
         if (noVirtual && !isNoVirtualCode(nextGroupId)) {
             setMessage("Masukkan kode unik antara 101-150.");
@@ -435,6 +441,11 @@ const TableActivityPage = ({embedded = false, noVirtual = false, onBack, activit
     };
 
     const requestStartGroup = () => {
+        const lock = activityLockMessage(selectedTopic);
+        if (lock) {
+            setMessage(lock);
+            return;
+        }
         const nextGroupId = noVirtual ? entryCode.trim() : groupId;
         if (noVirtual && !isNoVirtualCode(nextGroupId)) {
             setMessage("Masukkan kode unik antara 101-150.");
@@ -1061,8 +1072,11 @@ const TableActivityPage = ({embedded = false, noVirtual = false, onBack, activit
 
     const hasActiveSession = !!activeSession;
     const groupFull = activeSession?.is_full;
-    const canStart = !hasActiveSession && !!selectedTopicId && isTopicSelectable(selectedTopic);
-    const canJoin = hasActiveSession && !groupFull && !activeSession?.is_started && !activeSession?.is_time_up;
+    const activityLock = activityLockMessage(hasActiveSession
+        ? context?.topics?.find((topic) => String(topic.topic_id) === String(activeSession.topic_id))
+        : selectedTopic);
+    const canStart = !hasActiveSession && !!selectedTopicId && isTopicSelectable(selectedTopic) && !activityLock;
+    const canJoin = hasActiveSession && !groupFull && !activeSession?.is_started && !activeSession?.is_time_up && !activityLock;
 
     return (
         <main className={`table-app table-landing${embedded ? " table-app--embedded" : ""}`}>
@@ -1208,6 +1222,7 @@ const TableActivityPage = ({embedded = false, noVirtual = false, onBack, activit
                         </>
                     )}
 
+                    {activityLock && <p className="table-message" role="status">{activityLock}</p>}
                     {groupFull && <p className="table-message">Group ini sudah penuh. Buat atau gabung sesi tidak tersedia.</p>}
                     {message && <p className="table-message">{message}</p>}
                 </div>

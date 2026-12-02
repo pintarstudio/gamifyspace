@@ -1,4 +1,5 @@
 import {findSession} from "../models/sessionModel.js";
+import {participantActivityAccess, topicsWithActivityAccess} from "../services/activityPrerequisiteService.js";
 import {
     getTableSessionGamification,
     upsertTableSessionScores,
@@ -355,7 +356,7 @@ export async function getTableContext(req, res) {
 
         res.json({
             course,
-            topics,
+            topics: await topicsWithActivityAccess(topics, user),
             group_id: groupId,
             object_id: req.query.object_id || null,
             max_members: MAX_GROUP_MEMBERS,
@@ -397,6 +398,9 @@ export async function startTableSession(req, res) {
         if (!topic) {
             return res.status(400).json({message: "Pilih topic terlebih dahulu"});
         }
+
+        const access = await participantActivityAccess({courseId: user.course_id, topicId: topic.topic_id, userIds: [user.user_id]});
+        if (!access.is_open) return res.status(403).json(access);
 
         const caseSelection = await selectAvailableCaseForStudent(topic.topic_id, user.user_id);
         if (!caseSelection.caseStudy) {
@@ -447,6 +451,13 @@ export async function joinTableSession(req, res) {
             return res.status(404).json({message: "Session tidak ditemukan"});
         }
 
+        const existingMembers = await getSessionMembers(session.session_id);
+        const resuming = session.work_started_at && existingMembers.some((member) => String(member.user_id) === String(user.user_id));
+        if (!resuming) {
+            const access = await participantActivityAccess({courseId: user.course_id, topicId: session.topic_id, userIds: [user.user_id]});
+            if (!access.is_open) return res.status(403).json(access);
+        }
+
         const joinResult = await joinTableMemberWithLimit(session.session_id, user, req.body.object_id || null, MAX_GROUP_MEMBERS);
         if (joinResult.reason === "STARTED") {
             return res.status(409).json({message: "Group discussion sudah dimulai. Student baru tidak bisa join sesi ini."});
@@ -481,6 +492,12 @@ export async function beginTableSessionWork(req, res) {
         const session = await getSessionById(req.params.sessionId);
         if (!session || !session.is_active || String(session.course_id) !== String(user.course_id) || !sameCourseGroup(session, user)) {
             return res.status(404).json({message: "Session tidak ditemukan"});
+        }
+
+        if (!session.work_started_at) {
+            const members = await getSessionMembers(session.session_id);
+            const access = await participantActivityAccess({courseId: user.course_id, topicId: session.topic_id, userIds: members.map((member) => member.user_id)});
+            if (!access.is_open) return res.status(403).json(access);
         }
 
         const result = await startGroupSessionWork(session.session_id, user.user_id, 2);

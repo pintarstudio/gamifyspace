@@ -1,4 +1,5 @@
 import {findSession} from "../models/sessionModel.js";
+import {participantActivityAccess, topicActivityAccess} from "../services/activityPrerequisiteService.js";
 import {pool} from "../db/index.js";
 import {protectAssessmentSession} from "../services/assessmentReviewPolicy.js";
 import {
@@ -746,6 +747,7 @@ export async function getIndividualContext(req, res) {
                     post_test_access: postTestAccess,
                     pre_test_completed: completion.pre_test_completed === true,
                     post_test_completed: completion.post_test_completed === true,
+                    activity_access: topicActivityAccess(topic, completion.pre_test_completed === true),
                 };
             }),
             gamification_enabled: !!user.gamification_enabled,
@@ -847,6 +849,11 @@ export async function startIndividualSession(req, res) {
         ]);
         if (!course) return res.status(400).json({message: "Course tidak ditemukan"});
         if (!topic) return res.status(400).json({message: "Pilih topic terlebih dahulu"});
+
+        if (activityType === "exercise") {
+            const access = await participantActivityAccess({courseId: user.course_id, topicId: topic.topic_id, userIds: [user.user_id]});
+            if (!access.is_open) return res.status(403).json(access);
+        }
 
         if (["pre_test", "post_test"].includes(activityType)) {
             const access = getAssessmentAccess(topic, activityType);

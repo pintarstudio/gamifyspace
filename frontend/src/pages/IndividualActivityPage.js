@@ -9,6 +9,7 @@ import {
 } from "../utils/activityStatus";
 import {clearActivityRecovery, saveActivityRecovery} from "../utils/activityRecovery";
 import useCopyProtection from "../utils/useCopyProtection";
+import {activityLockMessage} from "../utils/activityPrerequisite";
 import MarkdownText from "../components/MarkdownText";
 import ProtectedAnswerTextarea from "../components/ProtectedAnswerTextarea";
 import AssessmentReviewNotice, {isAssessmentReviewLocked} from "../components/AssessmentReviewNotice";
@@ -207,6 +208,7 @@ const IndividualActivityPage = ({embedded = false, onBack, activitySearchParams 
         () => context?.topics?.find((topic) => String(topic.topic_id) === String(selectedTopicId)),
         [context, selectedTopicId]
     );
+    const exerciseLock = activityType === "exercise" ? activityLockMessage(selectedTopic) : null;
     const showGamification = !!context?.gamification_enabled;
     const sessionTimer = useMemo(() => getSessionTimer(activeSession, now), [activeSession, now]);
     const startConfirmation = useMemo(
@@ -417,6 +419,10 @@ const IndividualActivityPage = ({embedded = false, onBack, activitySearchParams 
     );
 
     const requestStart = () => {
+        if (exerciseLock) {
+            setMessage(exerciseLock);
+            return;
+        }
         if (!selectedTopicId) {
             setMessage("Pilih topic terlebih dahulu.");
             return;
@@ -430,6 +436,11 @@ const IndividualActivityPage = ({embedded = false, onBack, activitySearchParams 
     };
 
     const handleStart = async () => {
+        if (exerciseLock) {
+            setConfirmStartOpen(false);
+            setMessage(exerciseLock);
+            return;
+        }
         if (!selectedTopicId) {
             setMessage("Pilih topic terlebih dahulu.");
             return;
@@ -923,6 +934,7 @@ const IndividualActivityPage = ({embedded = false, onBack, activitySearchParams 
     }
 
     const canStart = !!selectedTopicId
+        && !exerciseLock
         && isTopicSelectable(selectedTopic)
         && availableActivityTypes.includes(activityType)
         && !isAssessmentCompleted(selectedTopic, activityType)
@@ -1057,6 +1069,7 @@ const IndividualActivityPage = ({embedded = false, onBack, activitySearchParams 
                             Start Activity
                         </button>
                     )}
+                    {selectedTopic && exerciseLock && <p className="individual-message" role="status">{exerciseLock}</p>}
                     {message && <p className="individual-message">{message}</p>}
                 </div>
             </section>

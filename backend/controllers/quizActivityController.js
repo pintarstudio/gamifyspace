@@ -1,4 +1,5 @@
 import {findSession} from "../models/sessionModel.js";
+import {participantActivityAccess, topicsWithActivityAccess} from "../services/activityPrerequisiteService.js";
 import {
     beginQuizFeedbackRetry,
     beginQuizResultSave,
@@ -319,7 +320,7 @@ export async function getQuizContext(req, res) {
 
         res.json({
             course,
-            topics,
+            topics: await topicsWithActivityAccess(topics, user),
             group_id: groupId,
             table_id: tableId,
             object_id: req.query.object_id || null,
@@ -359,6 +360,9 @@ export async function startQuizLobby(req, res) {
         ]);
         if (!course) return res.status(400).json({message: "Course tidak ditemukan"});
         if (!topic) return res.status(400).json({message: "Pilih topic terlebih dahulu"});
+
+        const access = await participantActivityAccess({courseId: user.course_id, topicId: topic.topic_id, userIds: [user.user_id]});
+        if (!access.is_open) return res.status(403).json(access);
 
         const questions = await getQuizQuestionsForTopic(topic.topic_id);
         if (questions.length < QUESTION_COUNT) {
@@ -400,6 +404,13 @@ export async function joinQuizSession(req, res) {
         }
         if (!["lobby", "in_progress"].includes(session.status)) {
             return res.status(409).json({message: "Quiz ini sudah selesai"});
+        }
+
+        const existingMembers = await getQuizMembers(session.quiz_session_id);
+        const resuming = session.status === "in_progress" && existingMembers.some((member) => String(member.user_id) === String(user.user_id));
+        if (!resuming) {
+            const access = await participantActivityAccess({courseId: user.course_id, topicId: session.topic_id, userIds: [user.user_id]});
+            if (!access.is_open) return res.status(403).json(access);
         }
 
         const joinResult = await joinQuizMemberWithLimit(session.quiz_session_id, user, MAX_QUIZ_MEMBERS);
@@ -547,6 +558,12 @@ export async function beginQuiz(req, res) {
         const session = await getQuizSessionById(req.params.sessionId);
         if (!session || String(session.course_id) !== String(user.course_id) || !sameCourseGroup(session, user)) {
             return res.status(404).json({message: "Quiz tidak ditemukan"});
+        }
+
+        if (session.status === "lobby") {
+            const members = await getQuizMembers(session.quiz_session_id);
+            const access = await participantActivityAccess({courseId: user.course_id, topicId: session.topic_id, userIds: members.map((member) => member.user_id)});
+            if (!access.is_open) return res.status(403).json(access);
         }
 
         const updated = await startQuizSession(session.quiz_session_id, user.user_id);
